@@ -8,8 +8,8 @@ from ..theme import ACCENT, CARD, FONT, TEXT, mix, px, round_rect
 
 class Button(tk.Canvas):
     def __init__(self, parent, text, command, color=ACCENT, style="fill", height=38, padx=20,
-                 width=None, image=None):
-        self.font = FONT["btn"]
+                 width=None, image=None, font="btn"):
+        self.font = FONT[font]
         self.image = image  # shown left of the text
         w = px(width) if width else tkfont.Font(font=self.font).measure(text) + px(padx) * 2 + self._image_w()
         super().__init__(parent, width=w, height=px(height), bg=parent["bg"],

@@ -11,7 +11,7 @@ IS_WIN = sys.platform == "win32"
 
 IS_MAC = sys.platform == "darwin"
 
-APP_VERSION = "1.1.0"  # keep in step with the git tag of the release (v1.1.0)
+APP_VERSION = "1.2.0"  # keep in step with the git tag of the release (v1.2.0)
 
 
 REPO = "SoroushGhodrat/Whisper-Runner"
@@ -55,7 +55,8 @@ MORE_LANGS = [("Arabic", "ar"), ("Chinese", "zh"), ("Dutch", "nl"), ("Finnish", 
 AUDIO_EXTS = [".m4a", ".3ga", ".amr", ".3gp", ".qta", ".mov", ".mp3", ".wav", ".flac", ".ogg",
               ".opus", ".wma", ".aiff", ".aif", ".m4b", ".webm", ".mkv", ".mp4"]
 
-# CUDA build suggested when torch is CPU-only but an NVIDIA card is present.
+# CUDA build suggested when torch is CPU-only but an NVIDIA card is present, if the newest build that
+# the card's driver supports couldn't be found online (requirements.cuda_index).
 CUDA_INDEX = "cu128"
 
 SEG_RE = re.compile(r"^\[((?:\d+:)?\d+:\d+\.\d+) --> ((?:\d+:)?\d+:\d+\.\d+)\]\s*(.*)$")

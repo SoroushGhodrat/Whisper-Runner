@@ -16,7 +16,7 @@ from . import dnd, i18n, settings, theme, updates
 from .config import AUDIO_EXTS, MODEL_FILES, SEG_RE, TQDM_RE
 from .i18n import num, tr
 from .models import DownloadCancelled, download_model, model_downloaded, whisper_cache
-from .platform_utils import reveal_file
+from .platform_utils import relaunch, reveal_file
 from .requirements import check_requirements
 from .system import check_system
 from .theme import ACCENT, BG, GREEN, MUTED, ORANGE, PANEL, PURPLE, RED, TEXT, px, set_dpi
@@ -108,7 +108,7 @@ class App:
 
         right.inner.grid_columnconfigure(0, weight=1)
         right.inner.grid_rowconfigure(0, weight=1)
-        self.session = SessionPanel(right.inner, self.show_about, self.set_ui_lang)
+        self.session = SessionPanel(right.inner, self.show_about, self.set_ui_lang, self.restart)
         self.session.grid(row=0, column=0, sticky="nsew")
 
         self._update_models()
@@ -502,6 +502,21 @@ class App:
             self._show_run_detail()
         self.controls.set_paused(pause)
         self._update_stats()
+
+    def restart(self):
+        """Close the app and start it again, with the same recording chosen, so the requirements are
+        checked afresh and newly installed packages and programs are picked up."""
+        if self.busy:
+            messagebox.showinfo(tr("Restart app"), tr("Finish or cancel the transcription or the model download "
+                                                      "first."), parent=self.root)
+            return
+        package_parent = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        try:
+            relaunch([sys.executable, "-m", "whisper_runner"] + ([self.file] if self.file else []), package_parent)
+        except OSError as e:
+            messagebox.showerror(tr("Restart app"), str(e), parent=self.root)
+            return
+        self.on_close()
 
     def on_close(self):
         self.dl_cancel = True  # a download thread stops and removes its partial file
