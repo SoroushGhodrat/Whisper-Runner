@@ -11,7 +11,7 @@ IS_WIN = sys.platform == "win32"
 
 IS_MAC = sys.platform == "darwin"
 
-APP_VERSION = "1.3.0"  # keep in step with the git tag of the release (v1.3.0)
+APP_VERSION = "1.4.0"  # keep in step with the git tag of the release (v1.4.0)
 
 
 REPO = "SoroushGhodrat/Whisper-Runner"

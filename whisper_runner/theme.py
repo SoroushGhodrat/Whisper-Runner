@@ -2,6 +2,7 @@
 
 import tkinter.font as tkfont
 
+from . import i18n
 from .config import IS_MAC, IS_WIN
 
 
@@ -83,7 +84,9 @@ def set_dpi(root, dpi):
         root.tk.call("tk", "scaling", dpi / 72)
     families = set(tkfont.families(root))
     if IS_WIN:
-        ui = first_font(families, "Segoe UI Variable Text", "Segoe UI")
+        # Segoe UI Variable has no Persian letters: Tk would borrow another font for them and draw each piece
+        # separately, which breaks words apart and puts right-to-left lines in the wrong order.
+        ui = "Segoe UI" if i18n.is_rtl() else first_font(families, "Segoe UI Variable Text", "Segoe UI")
         semi = (first_font(families, "Segoe UI Semibold", ui), "normal")
         mono = first_font(families, "Cascadia Mono", "Consolas")
     elif IS_MAC:

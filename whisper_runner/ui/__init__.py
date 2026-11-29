@@ -10,6 +10,7 @@ from .progress_view import ProgressView
 from .run_controls import RunControls
 from .session_panel import SessionPanel
 from .transcript_view import TranscriptView
+from .update_banner import UpdateBanner
 
 __all__ = ["AboutDialog", "FilePicker", "Header", "LanguageSelector", "ModelSelector", "ProgressView",
-           "RunControls", "SessionPanel", "TranscriptView"]
+           "RunControls", "SessionPanel", "TranscriptView", "UpdateBanner"]

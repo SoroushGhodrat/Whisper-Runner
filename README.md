@@ -97,9 +97,9 @@ On Linux, the standard PyTorch install already supports NVIDIA graphics cards. O
 
 Click **Pause** to stop Whisper where it is, and **Resume** to carry on from the same point. The model stays loaded while paused, so keep the app open: closing it stops the run.
 
-The app's own interface is available in English, Norwegian (Bokmål), Swedish, Danish, German, Spanish, French, Polish and Ukrainian. Switch with the language button in the top-right corner of the window; the change applies right away, even during a run, and is remembered next time. On first start the app uses your system's language if it's one of these, and English otherwise. This only changes the app's text, not the language Whisper transcribes in.
+The app's own interface is available in English, Norwegian (Bokmål), Swedish, Danish, German, Spanish, French, Polish, Ukrainian and Farsi (Persian, written right to left). Switch with the language button in the top-right corner of the window; the change applies right away, even during a run, and is remembered next time. On first start the app uses your system's language if it's one of these, and English otherwise. This only changes the app's text, not the language Whisper transcribes in.
 
-**About** shows which version you have and checks GitHub for a newer release. The app also checks by itself, at most once a day, and shows **Update available** at the top when there is one. It never downloads updates itself: About links to the project page, and **Skip this version** stops the reminder for that version.
+**New versions.** Each time the app starts, it checks GitHub for a newer release. When there is one, a banner across the top says so: **What's new** opens the release notes, **Skip this version** stops the reminder for that version, and **✕** hides the banner until the next start. **Update available** at the top of the window stays, and **About** shows which version you have. The app never downloads updates itself.
 
 The transcript is saved as `<audio name>.txt` in the same folder as the audio file. Use **Copy** to copy it, or **Open folder** to see the file. The **Log** tab shows Whisper's own output, which helps if something goes wrong.
 
@@ -201,7 +201,7 @@ The code is in the `whisper_runner` package:
 
 Each panel in `ui/` builds and owns its part of the window and has a few methods to update it, such as `progress.set_status(...)` or `transcript.add_segment(...)`. Its `state()` and `restore()` carry what it shows over when the window is rebuilt for another language or display scale.
 
-To add an interface language, add a column to `i18n/messages.py` and a line to `UI_LANGS` in `i18n/__init__.py`.
+To add an interface language, add a column to `i18n/messages.py` and a line to `UI_LANGS` in `i18n/__init__.py`. For a language written right to left, also add its code to `RTL_LANGS`: `tr()` then marks the text so Tk lays it out right to left, and wrapped labels break their lines themselves.
 
 ## License
 
