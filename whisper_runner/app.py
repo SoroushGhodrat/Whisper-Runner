@@ -15,7 +15,7 @@ from tkinter import filedialog, messagebox
 from . import dnd, i18n, settings, theme, updates
 from .config import AUDIO_EXTS, MODEL_FILES, SEG_RE, TQDM_RE
 from .i18n import num, tr
-from .models import DownloadCancelled, download_model, model_downloaded, whisper_cache
+from .models import VRAM_NEEDED, DownloadCancelled, download_model, model_downloaded, recommend_model, whisper_cache
 from .platform_utils import relaunch, reveal_file
 from .requirements import check_requirements
 from .system import check_system
@@ -39,6 +39,8 @@ class App:
         self.lang = None  # language code for Whisper, None for auto-detect
         self.user_model = False  # the model was picked by hand, so don't replace it with the suggestion
         self.sys_info = None  # from check_system
+        # "cuda" or "cpu": where Whisper runs when it can use the GPU (otherwise it always runs on the CPU)
+        self.device = "cpu" if settings.SETTINGS.get("device") == "cpu" else "cuda"
         self.req_items = None  # from check_requirements
         self.latest_version = False  # newest released version of this app; None if unknown, False if not checked
         # a Whisper run
@@ -94,7 +96,7 @@ class App:
         self.header.show_update(updates.should_notify(self.latest_version))
         self.picker = FilePicker(p, self.choose_file)
         self.picker.grid(row=1, column=0, sticky="ew", pady=(px(18), 0))
-        self.models = ModelSelector(p, self.on_model, self.start_download)
+        self.models = ModelSelector(p, self.on_model, self.start_download, self.on_device)
         self.models.grid(row=2, column=0, sticky="ew", pady=(px(18), 0))
         self.langs = LanguageSelector(p, self.on_lang, lambda: not self.busy)
         self.langs.grid(row=3, column=0, sticky="ew", pady=(px(16), 0))
@@ -260,8 +262,51 @@ class App:
         self.user_model = True
         self.root.after_idle(self._update_models)  # after the tab is selected
 
+    def on_device(self, device):
+        if self.busy:
+            return False
+        self.root.after_idle(self.set_device, device)  # after the tab is selected
+
+    def set_device(self, device):
+        """Run Whisper on the GPU ("cuda") or the CPU from now on, and remember it."""
+        self.device = device
+        settings.SETTINGS["device"] = device
+        settings.save_settings(settings.SETTINGS)
+        self.models.show_devices((self.sys_info or {}).get("vram", 0), device)
+        self._show_device()
+        if not self.user_model and self.suggested_model():
+            self.models.select(self.suggested_model())
+        self._update_models()
+
+    @property
+    def gpu_usable(self):
+        return bool(self.sys_info and self.sys_info.get("cuda"))
+
+    @property
+    def run_device(self):
+        """The device for Whisper's --device, or None when torch can't use the GPU anyway."""
+        return self.device if self.gpu_usable else None
+
+    def suggested_model(self):
+        """The model that suits this PC on the chosen device, or None while the check is running."""
+        info = self.sys_info
+        if not info or info.get("cuda") is None:
+            return None
+        if not info["cuda"]:
+            return info["model"]
+        return recommend_model(self.device == "cuda", info["vram"], info["ram"], info["threads"])
+
+    def _show_device(self):
+        """The header badge: where Whisper will run."""
+        if not self.gpu_usable:
+            self.header.set_device(tr("CPU only"), ORANGE)
+        elif self.device == "cuda":
+            self.header.set_device("GPU · CUDA", GREEN)
+        else:
+            self.header.set_device(tr("CPU · GPU not used"), MUTED)
+
     def _update_models(self):
-        self.models.refresh(self.downloading, (self.sys_info or {}).get("model"), self.user_model)
+        self.models.refresh(self.downloading, self.suggested_model(), self.user_model)
 
     def on_lang(self, code):
         self.lang = code
@@ -333,7 +378,9 @@ class App:
                    "To use it, click Download under the model list. Or choose a model that's already installed.",
                    model=model, size=fmt_size(MODEL_FILES[model][1])), parent=self.root)
             return
-        run = Transcription(self.file, model, self.lang, self.ui, self.on_line, self.on_exit)
+        if not self._fits_gpu(model):
+            return
+        run = Transcription(self.file, model, self.lang, self.run_device, self.ui, self.on_line, self.on_exit)
         self.transcript.reset_log(run.command_line)
         try:
             run.start()
@@ -354,6 +401,25 @@ class App:
         self.progress.bar.set(0, ACCENT)
         self.progress.bar.start()
         self._tick()
+
+    def _fits_gpu(self, model):
+        """Before a GPU run: warn if the model needs more graphics memory than the card has, and offer the
+        CPU. False if the user cancelled."""
+        vram = (self.sys_info or {}).get("vram", 0)
+        if self.run_device != "cuda" or not vram or VRAM_NEEDED[model] <= vram + 0.25:
+            return True
+        answer = messagebox.askyesnocancel(
+            tr("Not enough graphics memory"),
+            tr("The {model} model needs about {need} GB of graphics memory, but your graphics card has {vram} GB, "
+               "so it will probably fail on the GPU.\n\nRun it on the CPU instead? It's slower, but uses the "
+               "computer's memory.\n\nYes: run on the CPU\nNo: try the GPU anyway\nCancel: choose another model",
+               model=model, need=VRAM_NEEDED[model], vram=f"{vram:.0f}"), parent=self.root)
+        if answer is None:
+            return False
+        if answer:
+            self.set_device("cpu")
+            self.models.select(model)  # keep the model the user started with
+        return True
 
     def _show_run_detail(self):
         """Model and language of the run, under the status."""
@@ -458,7 +524,10 @@ class App:
         else:
             lines = self.transcript.log_lines()
             self.progress.set_status("Failed", RED)
-            if lines:
+            if any("out of memory" in line.lower() for line in lines[-40:]):
+                self.progress.set_detail("The graphics card ran out of memory. Choose a smaller model, or switch "
+                                         "Run on to CPU.")
+            elif lines:
                 self.progress.set_detail("{error}", error=lines[-1][:140])
             else:
                 self.progress.set_detail("Exit code {rc}", rc=rc)
@@ -604,12 +673,10 @@ class App:
         self.session.system.show(info)
         if info["cuda"] is None:  # GPU check still running
             return
-        if info["cuda"]:
-            self.header.set_device("GPU · CUDA", GREEN)
-        else:
-            self.header.set_device(tr("CPU only"), ORANGE)
+        self._show_device()
+        self.models.show_devices(info["vram"] if info["cuda"] else None, self.device)
         if not self.user_model and not self.running:
-            self.models.select(info["model"])
+            self.models.select(self.suggested_model())
         self._update_models()
 
     def show_requirements(self, items):

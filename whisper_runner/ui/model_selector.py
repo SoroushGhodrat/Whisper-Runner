@@ -12,8 +12,9 @@ from ..widgets import Button, Tabs, autowrap, label, say
 
 
 class ModelSelector(tk.Frame):
-    def __init__(self, parent, on_select, on_download):
-        """`on_select(model)` returning False keeps the old selection; `on_download(model)`."""
+    def __init__(self, parent, on_select, on_download, on_device):
+        """`on_select(model)` returning False keeps the old selection; `on_download(model)`;
+        `on_device(device)` ("cuda" or "cpu") returning False keeps the old device."""
         super().__init__(parent, bg=PANEL)
         self.grid_columnconfigure(0, weight=1)
         head = tk.Frame(self, bg=PANEL)
@@ -22,14 +23,23 @@ class ModelSelector(tk.Frame):
         label(head, tr("Model"), "h").grid(row=0, column=0, sticky="w")
         self.note = label(head, tr("Checking your system…"), "small", MUTED)
         self.note.grid(row=0, column=1, sticky="e")
+        # GPU or CPU: only shown when Whisper can use the GPU.
+        self.device_row = tk.Frame(self, bg=PANEL)
+        self.device_row.grid(row=1, column=0, columnspan=2, sticky="w", pady=(0, px(8)))
+        label(self.device_row, tr("Run on"), "small", MUTED).grid(row=0, column=0, sticky="w", padx=(0, px(10)))
+        self.device_tabs = Tabs(self.device_row, [("GPU", "cuda"), ("CPU", "cpu")],
+                                lambda i, value: on_device(value), height=28)
+        self.device_tabs.config(width=px(220))
+        self.device_tabs.grid(row=0, column=1, sticky="w")
+        self.device_row.grid_remove()
         self.tabs = Tabs(self, [(m, m) for m in MODELS], lambda i, value: on_select(value))
         self.tabs.set_value("base")
-        self.tabs.grid(row=1, column=0, columnspan=2, sticky="ew")
+        self.tabs.grid(row=2, column=0, columnspan=2, sticky="ew")
         self.status = autowrap(label(self, "", "small", MUTED, anchor="w", justify="left"))
-        self.status.grid(row=2, column=0, sticky="ew", pady=(px(6), 0))
+        self.status.grid(row=3, column=0, sticky="ew", pady=(px(6), 0))
         self.download_btn = Button(self, tr("Download"), lambda: on_download(self.value), style="outline",
                                    height=28, padx=14)
-        self.download_btn.grid(row=2, column=1, sticky="e", padx=(px(10), 0), pady=(px(6), 0))
+        self.download_btn.grid(row=3, column=1, sticky="e", padx=(px(10), 0), pady=(px(6), 0))
 
     @property
     def value(self):
@@ -38,8 +48,18 @@ class ModelSelector(tk.Frame):
     def select(self, model):
         self.tabs.set_value(model)
 
+    def show_devices(self, vram_gb, device):
+        """Show the GPU/CPU switch (vram_gb: the card's memory, or None to hide the switch)."""
+        if vram_gb is None:
+            self.device_row.grid_remove()
+            return
+        self.device_tabs.set_option(0, f"GPU · {vram_gb:.0f} GB" if vram_gb else "GPU", "cuda")
+        self.device_tabs.set_value(device)
+        self.device_row.grid()
+
     def set_enabled(self, on):
         self.tabs.set_enabled(on)
+        self.device_tabs.set_enabled(on)
         self.download_btn.set_enabled(on)
 
     def refresh(self, downloading, suggested, user_model):
