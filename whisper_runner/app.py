@@ -22,7 +22,7 @@ from .system import check_system
 from .theme import ACCENT, BG, GREEN, MUTED, ORANGE, PANEL, PURPLE, RED, TEXT, px, set_dpi
 from .transcriber import Transcription
 from .ui import (AboutDialog, FilePicker, Header, LanguageSelector, ModelSelector, ProgressView, RunControls,
-                 SessionPanel, TranscriptView)
+                 SessionPanel, TranscriptView, UpdateBanner)
 from .util import audio_duration, fmt_clock, fmt_size, free_space, ts_seconds
 from .widgets import Card
 from .window import fit_window, window_dpi
@@ -43,6 +43,7 @@ class App:
         self.device = "cpu" if settings.SETTINGS.get("device") == "cpu" else "cuda"
         self.req_items = None  # from check_requirements
         self.latest_version = False  # newest released version of this app; None if unknown, False if not checked
+        self.banner_closed = False  # the update banner was closed until the next start
         # a Whisper run
         self.run = None
         self.running = False
@@ -83,17 +84,18 @@ class App:
         outer.pack(fill="both", expand=True, padx=px(18), pady=px(18))
         outer.grid_columnconfigure(0, weight=1)
         outer.grid_columnconfigure(1, minsize=px(380))
-        outer.grid_rowconfigure(0, weight=1)
+        outer.grid_rowconfigure(1, weight=1)
+        self.banner = UpdateBanner(outer, self.skip_version, self.close_banner)
+        self.banner.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, px(14)))
         left = Card(outer, PANEL, radius=18, pad=22)
-        left.grid(row=0, column=0, sticky="nsew", padx=(0, px(16)))
+        left.grid(row=1, column=0, sticky="nsew", padx=(0, px(16)))
         right = Card(outer, PANEL, radius=18, pad=20)
-        right.grid(row=0, column=1, sticky="nsew")
+        right.grid(row=1, column=1, sticky="nsew")
 
         p = left.inner
         p.grid_columnconfigure(0, weight=1)
         self.header = Header(p, self.show_about)
         self.header.grid(row=0, column=0, sticky="ew")
-        self.header.show_update(updates.should_notify(self.latest_version))
         self.picker = FilePicker(p, self.choose_file)
         self.picker.grid(row=1, column=0, sticky="ew", pady=(px(18), 0))
         self.models = ModelSelector(p, self.on_model, self.start_download, self.on_device)
@@ -112,6 +114,7 @@ class App:
         right.inner.grid_rowconfigure(0, weight=1)
         self.session = SessionPanel(right.inner, self.show_about, self.set_ui_lang, self.restart)
         self.session.grid(row=0, column=0, sticky="nsew")
+        self._show_update()
 
         self._update_models()
         if dnd.available:
@@ -208,6 +211,7 @@ class App:
         i18n.set_language(code)
         settings.SETTINGS["ui_lang"] = code
         settings.save_settings(settings.SETTINGS)
+        set_dpi(self.root, self.dpi)  # the fonts depend on the language too
         self._rebuild()
 
     def show_about(self):
@@ -219,11 +223,25 @@ class App:
         """The newest released version (None if GitHub couldn't be reached)."""
         self.latest_version = version
         updates.remember(version)
-        self.header.show_update(updates.should_notify(version))
+        self._show_update()
 
     def skip_version(self, version):
         updates.skip(version)
-        self.header.show_update(False)
+        self._show_update()
+
+    def close_banner(self):
+        self.banner_closed = True
+        self._show_update()
+
+    def _show_update(self):
+        """The header's "Update available" button and the banner, when there is a version to point out."""
+        on = updates.should_notify(self.latest_version)
+        self.header.show_update(on)
+        if on and not self.banner_closed:
+            self.banner.set_version(self.latest_version)
+            self.banner.grid()
+        else:
+            self.banner.grid_remove()
 
     # ---- calls from worker threads
 

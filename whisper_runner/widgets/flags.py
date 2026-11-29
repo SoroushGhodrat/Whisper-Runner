@@ -13,7 +13,7 @@ def _cross(u, v, w, h, cx, half, bg, cross, inner=None, inner_half=0):
 
 def flag_color(code, u, v):
     """Color of the flag of interface language `code` at (u, v), both 0..1 from the top left.
-    The flags are simplified (Spain's has no coat of arms)."""
+    The flags are simplified (Spain's has no coat of arms, Farsi's stripes no emblem)."""
     if code == "no":
         return _cross(u, v, 22, 16, 8, 2, "#BA0C2F", "#FFFFFF", "#00205B", 1)
     if code == "sv":
@@ -30,6 +30,8 @@ def flag_color(code, u, v):
         return "#FFFFFF" if v < 0.5 else "#DC143C"
     if code == "uk":
         return "#0057B7" if v < 0.5 else "#FFD700"
+    if code == "fa":
+        return "#239F40" if v < 1 / 3 else "#FFFFFF" if v < 2 / 3 else "#DA0000"
     # en: Union Jack, 60 x 30
     x, y = u * 60, v * 30
     if abs(x - 30) < 3 or abs(y - 15) < 3:
