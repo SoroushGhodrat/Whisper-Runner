@@ -22,7 +22,7 @@ class LanguageSelector(tk.Frame):
         head = tk.Frame(self, bg=PANEL)
         head.grid(row=0, column=0, sticky="ew", pady=(0, px(8)))
         head.grid_columnconfigure(0, weight=1)
-        label(head, tr("Language"), "h").grid(row=0, column=0, sticky="w")
+        label(head, tr("Spoken language"), "h").grid(row=0, column=0, sticky="w")
         label(head, tr("Auto detects from the first 30 seconds"), "small", MUTED).grid(row=0, column=1, sticky="e")
         self.tabs = Tabs(self, [(tr(name), code) for name, code in LANGS], self._on_tab)
         self.tabs.grid(row=1, column=0, sticky="ew")

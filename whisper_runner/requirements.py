@@ -10,7 +10,7 @@ import sys
 
 from .config import CUDA_INDEX, IS_MAC, IS_WIN, PIP
 from .platform_utils import linux_install, linux_package_tool, torch_cpu_only
-from .system import nvidia_gpus
+from .system import nvidia_driver_cuda, nvidia_gpus
 from .util import fetch, fetch_json, installed, pypi_latest, run_quiet, vtuple
 
 
@@ -96,29 +96,56 @@ def check_requirements(dnd_available):
     return items
 
 
+TORCH_WHEELS = "https://download.pytorch.org/whl/torch/"
+
+
+def cuda_index(driver_cuda):
+    """The PyTorch package index (e.g. "cu132") with the newest Windows torch build for this Python that the
+    driver can run: builds for a CUDA version newer than the driver's don't work. CUDA_INDEX if the list
+    can't be read. PyTorch keeps only some torch releases on each index, so a fixed one falls behind."""
+    try:
+        page = fetch(TORCH_WHEELS, timeout=20)
+    except Exception:
+        return CUDA_INDEX
+    py = f"cp{sys.version_info.major}{sys.version_info.minor}"
+    best = None
+    for version, tag in set(re.findall(rf"torch-([\d.]+)%2Bcu(\d+)-{py}-{py}-win_amd64\.whl", page)):
+        needs = (int(tag[:-1]), int(tag[-1]))  # "132" is CUDA 13.2
+        if driver_cuda and needs > driver_cuda:
+            continue
+        key = (vtuple(version), needs)
+        if best is None or key > best[0]:
+            best = (key, "cu" + tag)
+    return best[1] if best else CUDA_INDEX
+
+
 def torch_requirement(nvidia):
     inst = installed("torch")
     latest = pypi_latest("torch")
     index = "https://download.pytorch.org/whl/"
+    # Windows needs a CUDA build from PyTorch's own index; the PyPI build there is CPU-only.
+    cuda = cuda_index(nvidia_driver_cuda()) if IS_WIN and nvidia else CUDA_INDEX
     if IS_MAC:
         cmd = f"{PIP} install -U torch"
         return requirement("torch", inst, latest, cmd, cmd)
     if not inst:
         if IS_WIN:
-            cmd = f"{PIP} install torch --index-url {index}{CUDA_INDEX if nvidia else 'cpu'}"
+            cmd = f"{PIP} install torch --index-url {index}{cuda if nvidia else 'cpu'}"
         else:
             # On Linux the PyPI build already includes CUDA; the CPU build is a much smaller download.
             cmd = f"{PIP} install torch" + ("" if nvidia else f" --index-url {index}cpu")
         return requirement("torch", None, latest, cmd, cmd)
     if nvidia and torch_cpu_only(inst):
-        cmd = (f"{PIP} install --force-reinstall torch --index-url {index}{CUDA_INDEX}" if IS_WIN
+        cmd = (f"{PIP} install --force-reinstall torch --index-url {index}{cuda}" if IS_WIN
                else f"{PIP} install --force-reinstall torch")
         item = requirement("torch", inst, latest, None, None)
         item.update(state="warn", cmd=cmd, note="CPU-only build. Install the CUDA build to use your NVIDIA card.")
         return item
     # Never plain "pip install -U torch" on Windows: that swaps a CUDA build for the CPU build.
     tag = re.search(r"\+(cu\d+|cpu)", inst)
-    if tag:
+    if tag and tag.group(1) != "cpu" and IS_WIN and nvidia:
+        cmd = f"{PIP} install -U torch --index-url {index}{cuda}"  # the installed build's index may be behind
+    elif tag:
         cmd = f"{PIP} install -U torch --index-url {index}{tag.group(1)}"
     elif IS_WIN:
         cmd = f"{PIP} install -U torch --index-url {index}cpu"

@@ -101,12 +101,25 @@ def display_adapters():
     return names
 
 
-def nvidia_gpus():
-    """[(name, memory in MiB)] from nvidia-smi."""
+def nvidia_smi():
+    """Path of nvidia-smi, or None."""
     exe = shutil.which("nvidia-smi")
     if not exe and IS_WIN:
         exe = r"C:\Windows\System32\nvidia-smi.exe"
-    if not exe or not os.path.isfile(exe):
+    return exe if exe and os.path.isfile(exe) else None
+
+
+def nvidia_driver_cuda():
+    """Newest CUDA version the NVIDIA driver supports, e.g. (13, 2), or None."""
+    exe = nvidia_smi()
+    m = re.search(r"CUDA Version:\s*(\d+)\.(\d+)", run_quiet([exe])) if exe else None
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def nvidia_gpus():
+    """[(name, memory in MiB)] from nvidia-smi."""
+    exe = nvidia_smi()
+    if not exe:
         return []
     out = run_quiet([exe, "--query-gpu=name,memory.total", "--format=csv,noheader,nounits"])
     gpus = []

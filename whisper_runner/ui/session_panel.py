@@ -60,7 +60,7 @@ class StatTiles(tk.Frame):
 
 
 class SessionPanel(tk.Frame):
-    def __init__(self, parent, on_about, on_language):
+    def __init__(self, parent, on_about, on_language, on_restart):
         super().__init__(parent, bg=PANEL)
         self.grid_columnconfigure(0, weight=1)
         self.grid_rowconfigure(3, weight=1)
@@ -78,7 +78,7 @@ class SessionPanel(tk.Frame):
         group = []  # one section open at a time
         self.system = SystemSection(body, group, self.area.see)
         self.system.grid(row=1, column=0, sticky="ew", pady=(px(4), 0))
-        self.requirements = RequirementsSection(body, group, self.area.see)
+        self.requirements = RequirementsSection(body, group, self.area.see, on_restart)
         self.requirements.grid(row=2, column=0, sticky="ew", pady=(px(12), 0))
 
     def wheel(self, e, units=None):
@@ -91,10 +91,12 @@ class SessionPanel(tk.Frame):
         self.tiles.reset()
 
     def state(self):
-        return self.tiles.state(), (self.system.is_open, self.requirements.is_open)
+        return (self.tiles.state(), (self.system.is_open, self.requirements.is_open),
+                self.requirements.restart_offered)
 
     def restore(self, state):
-        stats, (system_open, requirements_open) = state
+        stats, (system_open, requirements_open), restart_offered = state
         self.tiles.restore(stats)
         self.system.set_open(system_open)
         self.requirements.set_open(requirements_open)
+        self.requirements.offer_restart(restart_offered)

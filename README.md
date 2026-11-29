@@ -11,7 +11,7 @@ It's plain Python with nothing to build: on Windows you double-click it.
 - **Live progress.** Percentage, a progress bar, elapsed time, time left, when it will finish, speed, and how much CPU and memory Whisper is using.
 - **Live transcript.** Text appears as Whisper produces it. When it's done, the transcript is saved as a `.txt` file next to the audio and shown in the app, ready to copy.
 - **Picks a model for your computer.** The app checks your CPU, memory and graphics card, and suggests the Whisper model that fits. You can always choose another one.
-- **Checks what's installed.** The Requirements section compares your Python, Whisper, PyTorch and FFmpeg with the latest versions and gives you the exact command to install or update each one, for your operating system. Click a command to copy it.
+- **Checks what's installed, and fixes it in one click.** The Requirements section compares your Python, Whisper, PyTorch and FFmpeg with the latest versions and gives you the exact command to install or update each one, for your operating system. Click **Update** or **Install** to run the command in a terminal, or click the command to copy it. The **ⓘ** next to each one explains what it is and why Whisper needs it.
 - **Works with phone recordings.** Samsung and iPhone formats are supported, along with the usual audio and video files.
 - **Drag and drop** (optional). Drop a file onto the window to open it.
 - **Windows, macOS and Linux.** It's built for Windows 11 first, and also runs on macOS and Linux.
@@ -49,10 +49,10 @@ python -m pip install -U tkinterdnd2      # optional: drag and drop
 
 Double-click `WhisperRunner.pyw` to start it. You can also drag an audio file onto the `.pyw` file's icon to open the app with that file.
 
-**NVIDIA graphics card?** The standard PyTorch install on Windows can only use the CPU. To let Whisper use your graphics card, which is much faster, install the CUDA build of PyTorch:
+**NVIDIA graphics card?** The standard PyTorch install on Windows can only use the CPU. To let Whisper use your graphics card, which is much faster, you need the CUDA build of PyTorch. The easiest way is to start the app and click **Install CUDA build** on the torch line in **Requirements**. The app reads which CUDA version your graphics driver supports (`nvidia-smi` shows it as "CUDA Version") and picks the newest PyTorch built for it. To do it by hand, use the PyTorch index for that CUDA version, for example `cu132` for CUDA 13.2:
 
 ```powershell
-python -m pip install --force-reinstall torch --index-url https://download.pytorch.org/whl/cu128
+python -m pip install --force-reinstall torch --index-url https://download.pytorch.org/whl/cu132
 ```
 
 Avoid `pip install -U torch` afterwards: it replaces the CUDA build with the CPU-only build. The app's Requirements section always shows an update command that keeps the build you have.
@@ -91,7 +91,7 @@ On Linux, the standard PyTorch install already supports NVIDIA graphics cards. O
 
 1. **Choose a file.** Click **Choose file**, or drop a file onto the window.
 2. **Pick a model.** The suggested one is selected for you; see [Choosing a model](#choosing-a-model).
-3. **Pick a language**, or leave it on **Auto** to let Whisper detect it from the first 30 seconds.
+3. **Pick the spoken language** of the recording, or leave it on **Auto** to let Whisper detect it from the first 30 seconds.
 4. Click **Start transcribing**.
 
 Click **Pause** to stop Whisper where it is, and **Resume** to carry on from the same point. The model stays loaded while paused, so keep the app open: closing it stops the run.
@@ -103,6 +103,16 @@ The app's own interface is available in English, Norwegian (Bokmål), Swedish, D
 The transcript is saved as `<audio name>.txt` in the same folder as the audio file. Use **Copy** to copy it, or **Open folder** to see the file. The **Log** tab shows Whisper's own output, which helps if something goes wrong.
 
 Each model is downloaded once. The line under the model tabs tells you whether the selected model is installed. If it isn't, click **Download** next to it. The app never downloads anything on its own: if you start with a model that isn't installed, it tells you and waits for you to decide. While a model downloads, the progress bar turns purple and shows the size and speed, and **Cancel** stops it. The app checks there's enough disk space first, and verifies the file's checksum when it's done.
+
+### Installing and updating from the app
+
+Each line in **Requirements** shows the installed and the latest version. When something is missing or out of date, its button runs the command for you:
+
+- **Windows:** a PowerShell window opens and runs it. Python packages go to the Python that runs the app.
+- **macOS:** Terminal opens and runs it.
+- **Linux:** your terminal opens (GNOME Terminal, Konsole, Xfce Terminal, xterm and others) and runs it, so you can type your password for `sudo`.
+
+If no terminal can be opened, the command is copied instead. The app checks versions when it starts, so after a command has finished, click **Restart app** (it appears under the list) to check again. Restarting keeps your chosen file, and it waits until a transcription or model download is done. On Windows the restarted app also finds programs that were just installed, such as FFmpeg from winget.
 
 ## Choosing a model
 
@@ -138,7 +148,7 @@ Any other format FFmpeg can read should work too: choose **All files** in the fi
 Files on a phone connected by USB can't be opened directly. Copy the file to your computer first, then open the copy.
 
 **I have an NVIDIA card, but the app says "CPU only".**
-Your PyTorch install can't use the card. On Windows, that usually means the CPU-only build is installed: see the CUDA command under [Windows](#windows). On Linux, check that the NVIDIA driver is installed and working (`nvidia-smi`). The **Your system** section explains what it found.
+Your PyTorch install can't use the card. On Windows, that usually means the CPU-only build is installed: click **Install CUDA build** on the torch line in **Requirements**, then **Restart app** when it's done (see also [Windows](#windows)). If it still says CPU only, update the NVIDIA driver. On Linux, check that the NVIDIA driver is installed and working (`nvidia-smi`). The **Your system** section explains what it found.
 
 **Whisper fails straight away.**
 Open the **Log** tab. A missing FFmpeg is the most common cause: check the **Requirements** section and run the command it shows.
@@ -174,7 +184,7 @@ The code is in the `whisper_runner` package:
 |---|---|
 | `main.py` | starts the app |
 | `app.py` | puts the panels together, keeps the state, runs Whisper and model downloads |
-| `ui/` | the panels: header, file picker, model and language selectors, run controls, progress, transcript, session panel, About |
+| `ui/` | the panels: header, file picker, model and language selectors, run controls, progress, transcript, session panel, About and info dialogs |
 | `widgets/` | the drawn building blocks: buttons, tabs, cards, progress bar, dropdown, flags… |
 | `transcriber.py` | one Whisper run: the command, reading its output, pausing and stopping |
 | `requirements.py`, `system.py`, `updates.py` | the Requirements check, the hardware check, the check for a newer app release |

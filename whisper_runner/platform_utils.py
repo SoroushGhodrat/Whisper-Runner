@@ -1,14 +1,17 @@
 """Operating-system specifics: process control and usage, file manager, OS name, package
 managers."""
 
+import base64
 import ctypes
 import os
 import platform
+import shlex
 import shutil
 import signal
 import subprocess
+import tempfile
 
-from .config import IS_MAC, IS_WIN, NO_WINDOW
+from .config import IS_MAC, IS_WIN, NO_WINDOW, PIP, PY
 from .util import run_quiet
 
 if IS_WIN:
@@ -146,6 +149,68 @@ def reveal_file(path):
         subprocess.Popen(["open", "-R", path])
     else:
         subprocess.Popen(["xdg-open", os.path.dirname(path)])
+
+
+# Linux terminals and the option that comes before the command to run (None: the command follows directly).
+LINUX_TERMINALS = (("gnome-terminal", "--"), ("konsole", "-e"), ("xfce4-terminal", "-x"), ("mate-terminal", "-x"),
+                   ("kitty", None), ("alacritty", "-e"), ("xterm", "-e"), ("x-terminal-emulator", "-e"))
+
+
+def run_in_terminal(cmd):
+    """Open PowerShell (Windows), Terminal (macOS) or a terminal emulator (Linux) and run a shell command
+    there, so the user sees what it does and can answer prompts (sudo, winget). pip commands use the Python
+    running this app, so packages land where Whisper Runner looks for them. Returns False if no terminal
+    could be opened."""
+    pip = cmd.startswith(PIP + " ")
+    try:
+        if IS_WIN:
+            if pip:
+                cmd = "& '" + PY.replace("'", "''") + "' -m pip" + cmd[len(PIP):]
+            script = f"Write-Host '> {cmd.replace(chr(39), chr(39) * 2)}' -ForegroundColor Cyan; {cmd}"
+            encoded = base64.b64encode(script.encode("utf-16-le")).decode("ascii")
+            subprocess.Popen(["powershell.exe", "-NoExit", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                              "-EncodedCommand", encoded], creationflags=subprocess.CREATE_NEW_CONSOLE)
+            return True
+        if pip:
+            cmd = shlex.quote(PY) + " -m pip" + cmd[len(PIP):]
+        shown = "echo " + shlex.quote("$ " + cmd)
+        if IS_MAC:
+            # A .command file opens in Terminal without asking for permission to control it.
+            fd, path = tempfile.mkstemp(prefix="whisper-runner-", suffix=".command")
+            with os.fdopen(fd, "w", encoding="utf-8") as f:
+                f.write(f'#!/bin/bash\nrm -f "$0"\n{shown}\n{cmd}\n')
+            os.chmod(path, 0o700)
+            subprocess.Popen(["open", "-a", "Terminal", path])
+            return True
+        script = f'{shown}; {cmd}; echo; read -rp "Press Enter to close this window. "'
+        for term, flag in LINUX_TERMINALS:
+            if shutil.which(term):
+                subprocess.Popen([term] + ([flag] if flag else []) + ["bash", "-c", script],
+                                 start_new_session=True)
+                return True
+    except OSError:
+        pass
+    return False
+
+
+def relaunch(args, cwd):
+    """Start a new copy of the app. On Windows PATH is read again from the registry first, so programs
+    installed since this copy started (FFmpeg through winget) are found."""
+    env = os.environ.copy()
+    if IS_WIN:
+        paths = env.get("PATH", "").split(os.pathsep)
+        machine = r"SYSTEM\CurrentControlSet\Control\Session Manager\Environment"
+        for hive, key in ((winreg.HKEY_LOCAL_MACHINE, machine), (winreg.HKEY_CURRENT_USER, "Environment")):
+            try:
+                with winreg.OpenKey(hive, key) as k:
+                    value = winreg.ExpandEnvironmentStrings(winreg.QueryValueEx(k, "Path")[0])
+            except OSError:
+                continue
+            paths += [p for p in value.split(os.pathsep) if p and p not in paths]
+        env["PATH"] = os.pathsep.join(p for p in paths if p)
+        subprocess.Popen(args, cwd=cwd, env=env, close_fds=True)
+    else:
+        subprocess.Popen(args, cwd=cwd, env=env, close_fds=True, start_new_session=True)
 
 
 MAC_NAMES = {11: "Big Sur", 12: "Monterey", 13: "Ventura", 14: "Sonoma", 15: "Sequoia", 26: "Tahoe"}

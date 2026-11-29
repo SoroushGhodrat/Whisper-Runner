@@ -46,7 +46,7 @@ class SystemSection(Accordion):
             else:
                 why = "torch has CUDA support but can't reach the card. Check the NVIDIA driver."
             autowrap(label(body, tr(why), "tiny", ORANGE, justify="left", anchor="w")).grid(
-                row=r, column=0, columnspan=2, sticky="w", pady=(px(2), px(4)))
+                row=r, column=0, columnspan=2, sticky="ew", pady=(px(2), px(4)))
             r += 1
         if info["cuda"] is None:
             self.set_summary(tr("Checking GPU…"))
