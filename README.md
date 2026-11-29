@@ -11,6 +11,7 @@ It's plain Python with nothing to build: on Windows you double-click it.
 - **Live progress.** Percentage, a progress bar, elapsed time, time left, when it will finish, speed, and how much CPU and memory Whisper is using.
 - **Live transcript.** Text appears as Whisper produces it. When it's done, the transcript is saved as a `.txt` file next to the audio and shown in the app, ready to copy.
 - **Picks a model for your computer.** The app checks your CPU, memory and graphics card, and suggests the Whisper model that fits. You can always choose another one.
+- **GPU or CPU, your choice.** With a usable NVIDIA card, Whisper runs on the GPU, and you can switch it to the CPU, for example to keep the card free or to run a model that doesn't fit in its memory.
 - **Checks what's installed, and fixes it in one click.** The Requirements section compares your Python, Whisper, PyTorch and FFmpeg with the latest versions and gives you the exact command to install or update each one, for your operating system. Click **Update** or **Install** to run the command in a terminal, or click the command to copy it. The **ⓘ** next to each one explains what it is and why Whisper needs it.
 - **Works with phone recordings.** Samsung and iPhone formats are supported, along with the usual audio and video files.
 - **Drag and drop** (optional). Drop a file onto the window to open it.
@@ -90,7 +91,7 @@ On Linux, the standard PyTorch install already supports NVIDIA graphics cards. O
 ## How to use it
 
 1. **Choose a file.** Click **Choose file**, or drop a file onto the window.
-2. **Pick a model.** The suggested one is selected for you; see [Choosing a model](#choosing-a-model).
+2. **Pick a model.** The suggested one is selected for you; see [Choosing a model](#choosing-a-model). With an NVIDIA card that Whisper can use, **Run on** chooses between the GPU and the CPU.
 3. **Pick the spoken language** of the recording, or leave it on **Auto** to let Whisper detect it from the first 30 seconds.
 4. Click **Start transcribing**.
 
@@ -134,6 +135,8 @@ The app suggests a model based on your computer:
 
 On a CPU, larger models can take longer than the recording itself. If you choose a model yourself, the app keeps your choice and shows "Selected manually" next to the suggestion.
 
+**GPU or CPU.** When Whisper can use your NVIDIA card, a **Run on** switch appears above the models, showing how much graphics memory the card has. The suggestion follows the switch, and the app remembers your choice. The CPU is slower but uses the computer's memory, so it can run models that don't fit on a small card. If you start a model that needs more graphics memory than your card has, the app asks first whether to run it on the CPU instead.
+
 ## Supported files
 
 - **Samsung:** `.m4a`, `.3ga`, `.amr`, `.3gp`
@@ -149,6 +152,9 @@ Files on a phone connected by USB can't be opened directly. Copy the file to you
 
 **I have an NVIDIA card, but the app says "CPU only".**
 Your PyTorch install can't use the card. On Windows, that usually means the CPU-only build is installed: click **Install CUDA build** on the torch line in **Requirements**, then **Restart app** when it's done (see also [Windows](#windows)). If it still says CPU only, update the NVIDIA driver. On Linux, check that the NVIDIA driver is installed and working (`nvidia-smi`). The **Your system** section explains what it found.
+
+**"The graphics card ran out of memory."**
+The model is too big for your card's memory. Choose a smaller model, or set **Run on** to **CPU**.
 
 **Whisper fails straight away.**
 Open the **Log** tab. A missing FFmpeg is the most common cause: check the **Requirements** section and run the command it shows.
@@ -167,7 +173,7 @@ Install `tkinterdnd2` (see Installation) and restart the app. The **Requirements
 The app runs the Whisper command-line tool in the background:
 
 ```
-python -m whisper <file> --model <model> --output_format txt --output_dir <file's folder> [--language <code>]
+python -m whisper <file> --model <model> --output_format txt --output_dir <file's folder> [--language <code>] [--device cuda|cpu]
 ```
 
 It reads Whisper's output as it comes. Each line has a timestamp, which the app divides by the audio length (from `ffprobe`) to work out the progress and the time left. Cancel stops Whisper and everything it started. Pause freezes the Whisper process (on macOS and Linux, its process group) and Resume lets it continue, so the transcript is the same as an uninterrupted run.

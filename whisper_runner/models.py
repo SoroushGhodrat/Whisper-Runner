@@ -78,6 +78,10 @@ def download_model(model, progress, cancelled):
             os.remove(part)
 
 
+# Graphics memory (GB) each model needs on the GPU, roughly.
+VRAM_NEEDED = {"tiny": 1, "base": 1, "small": 2, "medium": 5, "turbo": 6, "large-v3": 10}
+
+
 def recommend_model(cuda, vram_gb, ram, threads):
     if cuda and vram_gb:
         if vram_gb >= 11:
